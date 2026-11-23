@@ -1554,6 +1554,7 @@ function parseFxlFile(xmlText, filename) {
 
     const pins   = [];
     const params = [];
+    const argOrder = [];  // every <param> name, pin or not, in library order
     let paramNum = 1;
     let pinNum   = 0;
 
@@ -1562,6 +1563,7 @@ function parseFxlFile(xmlText, filename) {
 
       // All name tags inside <param> are also <name>
       const pName = childText(p, 'name');
+      argOrder.push(pName.toUpperCase());
       const pType = childText(p, 'type');
       const pDesc = childText(p, 'desc');
       const pDef  = childText(p, 'default', '0');
@@ -1590,7 +1592,7 @@ function parseFxlFile(xmlText, filename) {
 
     // Skip duplicates (same lib+sub) in case the same file is loaded twice
     if (!libBlocks.find(b => b.lib === libName && b.sub === subName)) {
-      libBlocks.push({ lib: libName, sub: subName, desc: subDesc, pins, params });
+      libBlocks.push({ lib: libName, sub: subName, desc: subDesc, pins, params, argOrder });
       console.log('  added block:', libName + '.' + subName,
                   'pins:', pins.length, 'params:', params.length);
     }
@@ -1692,10 +1694,19 @@ function generate() {
     if (skipLibs.has(b.lib)) continue;
     if (b.lib === 'XTRA' && b.sub === 'MEM_BLOCK') continue;
 
+    // The preprocessor binds arguments by position, in the order of the
+    // library's <param> entries. Pins and plain params are numbered
+    // separately (and those numbers are saved in .gcf files), so sorting by
+    // number interleaved them; order by the library definition instead.
+    const def = libBlocks.find(d => d.lib === b.lib && d.sub === b.sub);
+    const pos = a => {
+      const i = def && def.argOrder ? def.argOrder.indexOf(a.name.toUpperCase()) : -1;
+      return i < 0 ? Infinity : i;
+    };
     const all = [
       ...b.params.map(p => ({ num: p.param_num, name: p.param_name, type: p.param_type, value: p.param_value, isPin: false })),
       ...b.pins.map(p =>   ({ num: p.pin_num,   name: p.pin_name,   type: p.pin_type,   value: '',            isPin: true  })),
-    ].sort((a,b) => a.num - b.num);
+    ].sort((a,b) => (pos(a) - pos(b)) || (a.num - b.num));
 
     const args = [];
     for (const a of all) {
