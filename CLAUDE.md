@@ -14,3 +14,9 @@ The assembler, emulator and simulator files are shared with the FXCore
 assembler site at https://fxcore.sandboxpedal.com/. GooeyCore-only
 additions in `fxcore-sim.js` (the Impulse source and the `simDbg*`
 debugger API at the end of the file) must be kept when syncing from there.
+
+## Offline files
+
+`sw.js` saves the files in its `FILES` list for offline use. When a file
+the page loads is added, renamed or removed, update `FILES` to match (every
+entry must exist on the site, or nothing is saved) and change `CACHE`.
